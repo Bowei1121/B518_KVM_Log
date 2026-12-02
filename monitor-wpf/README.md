@@ -9,14 +9,12 @@ SDK 實測版本 `10.0.404`，局部 `global.json` 固定此版本；從 repo �
 於 repo 根目錄執行：
 
 ```bash
-DOTNET_ROOT=/home/box/.dotnet PATH=/home/box/.dotnet:$PATH DOTNET_CLI_HOME=/tmp/kvm224-dotnet NUGET_PACKAGES=/tmp/kvm224-nuget dotnet restore monitor-wpf/Monitor.sln -p:EnableWindowsTargeting=true
-DOTNET_ROOT=/home/box/.dotnet PATH=/home/box/.dotnet:$PATH DOTNET_CLI_HOME=/tmp/kvm224-dotnet NUGET_PACKAGES=/tmp/kvm224-nuget dotnet build monitor-wpf/Monitor.sln --no-restore -p:EnableWindowsTargeting=true
-DOTNET_ROOT=/home/box/.dotnet PATH=/home/box/.dotnet:$PATH DOTNET_CLI_HOME=/tmp/kvm224-dotnet NUGET_PACKAGES=/tmp/kvm224-nuget dotnet test monitor-wpf/Monitor.Common.Tests/Monitor.Common.Tests.csproj --no-build --no-restore
+DOTNET_ROOT=/home/box/.dotnet PATH=/home/box/.dotnet:$PATH dotnet restore monitor-wpf/Monitor.sln -p:EnableWindowsTargeting=true
+DOTNET_ROOT=/home/box/.dotnet PATH=/home/box/.dotnet:$PATH dotnet build monitor-wpf/Monitor.sln --no-restore -p:EnableWindowsTargeting=true
+DOTNET_ROOT=/home/box/.dotnet PATH=/home/box/.dotnet:$PATH dotnet test monitor-wpf/Monitor.Common.Tests/Monitor.Common.Tests.csproj --no-build --no-restore
 ```
 
-Linux 使用可寫入的 `DOTNET_CLI_HOME`，避免 SDK 首次啟動寫入唯讀的 `/home/box/.dotnet`。
-本輪還原一次退出碼 1、無診斷輸出，未產生 assets；未重試或另行下載套件。
-build／test 待呼叫者在沙箱外執行，不能宣稱編譯或測試通過。
+Linux 僅能建置與跑 Monitor.Common.Tests；WPF 畫面必須在 Windows 11 驗證。2026-12-03 在 Linux（SDK 10.0.404）三項指令退出碼皆 0，xUnit 29 passed。
 
 Windows 11 已安裝 SDK `10.0.404` 後，在 repo 根目錄執行：
 
