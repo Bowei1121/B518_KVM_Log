@@ -10,6 +10,7 @@ public sealed record CoreSettings(string Host = "127.0.0.1", int Port = 5000)
     public static CoreSettings Validate(string? host, string? port)
     {
         host = host?.Trim();
+        port = port?.Trim();
         if (string.IsNullOrEmpty(host)) throw new ArgumentException("Core 位址不可空白。");
         if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase)) host = "127.0.0.1";
         if (!IPAddress.TryParse(host, out _) && Uri.CheckHostName(host) == UriHostNameType.Unknown)

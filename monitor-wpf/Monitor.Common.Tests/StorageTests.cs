@@ -29,6 +29,12 @@ public sealed class StorageTests : IDisposable
     }
     [Theory]
     [InlineData("")][InlineData("{")][InlineData("null")][InlineData("{}")]
+    [InlineData("{\"Host\":\"127.0.0.1\"}")]
+    [InlineData("{\"Port\":5000}")]
+    [InlineData("{\"Host\":\"127.0.0.1\",\"Port\":\"5000\"}")]
+    [InlineData("{\"Host\":\"127.0.0.1\",\"Port\":true}")]
+    [InlineData("{\"Host\":\"127.0.0.1\",\"Port\":null}")]
+    [InlineData("{\"Host\":\"127.0.0.1\",\"Port\":5000,\"Unknown\":true}")]
     [InlineData("{\"Host\":null,\"Port\":5000}")]
     [InlineData("{\"Host\":\"192.168.1.1\",\"Port\":5000}")]
     [InlineData("{\"Host\":\"127.0.0.1\",\"Port\":0}")]
@@ -48,11 +54,20 @@ public sealed class StorageTests : IDisposable
     [InlineData(null)][InlineData("")][InlineData(" ")][InlineData("http://localhost")]
     public void InvalidHostIsRejected(string? host) => Assert.Throws<ArgumentException>(() => CoreSettings.Validate(host, "5000"));
     [Theory]
-    [InlineData("::1")][InlineData("127.0.0.2")][InlineData("192.168.1.1")][InlineData("example.com")]
+    [InlineData("0.0.0.0")][InlineData("[::1]")][InlineData("::1")][InlineData("127.0.0.2")][InlineData("192.168.1.1")][InlineData("example.com")]
     public void UnsupportedTargetsExplainLocalPolicy(string host) => Assert.Contains("Core 僅接受本機連線", Assert.Throws<ArgumentException>(() => CoreSettings.Validate(host, "5000")).Message);
     [Theory]
     [InlineData(null)][InlineData("")][InlineData("0")][InlineData("65536")][InlineData("-1")][InlineData("abc")]
     public void InvalidPortIsRejected(string? port) => Assert.Throws<ArgumentException>(() => CoreSettings.Validate("127.0.0.1", port));
+    [Theory]
+    [InlineData("5000 ")][InlineData(" 5000")][InlineData(" 5000 ")]
+    public void PortWhitespaceIsNormalized(string port)
+    {
+        var settings = CoreSettings.Validate(" localhost ", port);
+        Assert.Equal(new CoreSettings("127.0.0.1", 5000), settings);
+        Assert.True(Store.Save(settings).Success);
+        Assert.Equal(settings, Store.Load().Value);
+    }
     [Fact]
     public void SaveRejectsInvalidSettingsAndPreservesPreviousFile()
     {

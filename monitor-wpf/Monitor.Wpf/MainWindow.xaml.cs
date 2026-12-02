@@ -32,6 +32,7 @@ public partial class MainWindow : Window
         }
         catch (Exception e) when (e is System.IO.IOException or ArgumentException or UnauthorizedAccessException or System.Security.SecurityException)
         {
+            CurrentAddress.Text = "目前無有效已載入設定；編輯欄為預設值。";
             Feedback.AppendText($"解析用戶端資料路徑失敗；目標：LocalApplicationData/B518/MonitorWpf；原因：{e.Message}\n");
         }
         Closed += (_, _) => Record("用戶端關閉。");

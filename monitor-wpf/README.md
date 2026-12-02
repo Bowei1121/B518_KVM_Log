@@ -1,22 +1,22 @@
 # B518 Monitor WPF 骨架（#224）
 
 獨立 C# status 用戶端，目標為已批准的 .NET 10 與 Windows 11。
-SDK 實測版本 `10.0.404`，局部 `global.json` 固定此版本；從 repo 根目錄下指令時，先以 `dotnet --version` 確認版本（SDK 選擇從工作目錄向上找 global.json）。
+SDK 實測版本 `10.0.404`，局部 `global.json` 以此版本為基準，允許同一 feature band 的較新修補版（`latestPatch`），維持 .NET 10.0；從 repo 根目錄下指令時，先以 `dotnet --version` 確認版本（SDK 選擇從工作目錄向上找 global.json）。
 使用 `dotnet` CLI；編輯器可用 `ms-dotnettools.csharp`，不使用 Visual Studio Community 或 C# Dev Kit。
 
 ## 還原、建置與測試
 
-於 repo 根目錄執行：
+先將 .NET 10 SDK 加入 `PATH`，再於 repo 根目錄執行（Linux 使用 `EnableWindowsTargeting=true`）：
 
 ```bash
-DOTNET_ROOT=/home/box/.dotnet PATH=/home/box/.dotnet:$PATH dotnet restore monitor-wpf/Monitor.sln -p:EnableWindowsTargeting=true
-DOTNET_ROOT=/home/box/.dotnet PATH=/home/box/.dotnet:$PATH dotnet build monitor-wpf/Monitor.sln --no-restore -p:EnableWindowsTargeting=true
-DOTNET_ROOT=/home/box/.dotnet PATH=/home/box/.dotnet:$PATH dotnet test monitor-wpf/Monitor.Common.Tests/Monitor.Common.Tests.csproj --no-build --no-restore
+dotnet restore monitor-wpf/Monitor.sln -p:EnableWindowsTargeting=true
+dotnet build monitor-wpf/Monitor.sln --no-restore -p:EnableWindowsTargeting=true
+dotnet test monitor-wpf/Monitor.Common.Tests/Monitor.Common.Tests.csproj --no-build --no-restore
 ```
 
 Linux 僅能建置與跑 Monitor.Common.Tests；WPF 畫面必須在 Windows 11 驗證。2026-12-03 在 Linux（SDK 10.0.404）三項指令退出碼皆 0，xUnit 29 passed。
 
-Windows 11 已安裝 SDK `10.0.404` 後，在 repo 根目錄執行：
+Windows 11 已安裝符合 `global.json` 的 .NET 10 SDK 並加入 `PATH` 後，在 repo 根目錄執行：
 
 ```powershell
 dotnet restore monitor-wpf/Monitor.sln
@@ -68,7 +68,7 @@ dotnet run --project monitor-wpf/Monitor.Wpf/Monitor.Wpf.csproj
 
 | 套件 | 版本 | 查核結果 |
 | --- | --- | --- |
-| [xunit](https://www.nuget.org/packages/xunit/2.9.3) | 2.9.3 | xunit 套件目前穩定版本；頁面標示已停止維護，授權與傳遞套件待還原後逐項核對，不能視為已完成授權驗收 |
+| [xunit](https://www.nuget.org/packages/xunit/2.9.3) | 2.9.3 | 頁面標示已停止維護；已完成 restore 與 .nuspec 授權核對（Apache-2.0），傳遞相依僅 xunit.abstractions 2.0.3 待人工確認 |
 | [Microsoft.NET.Test.Sdk](https://www.nuget.org/packages/Microsoft.NET.Test.Sdk/18.12.0) | 18.12.0 | 官方頁確認穩定版與 MIT |
 | [xunit.runner.visualstudio](https://www.nuget.org/packages/xunit.runner.visualstudio/4.0.1) | 4.0.1 | 官方頁確認穩定版與 Apache-2.0；net8.0 群組無相依 |
 
