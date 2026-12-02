@@ -14,7 +14,7 @@ dotnet build monitor-wpf/Monitor.sln --no-restore -p:EnableWindowsTargeting=true
 dotnet test monitor-wpf/Monitor.Common.Tests/Monitor.Common.Tests.csproj --no-build --no-restore
 ```
 
-Linux 僅能建置與跑 Monitor.Common.Tests；WPF 畫面必須在 Windows 11 驗證。2026-12-03 在 Linux（SDK 10.0.404）三項指令退出碼皆 0，xUnit 29 passed。
+Linux 僅能建置與跑 Monitor.Common.Tests；WPF 畫面必須在 Windows 11 驗證。2026-12-03 在 Linux（SDK 10.0.404）三項指令退出碼皆 0；審查修正後 xUnit 40 passed。
 
 Windows 11 已安裝符合 `global.json` 的 .NET 10 SDK 並加入 `PATH` 後，在 repo 根目錄執行：
 
