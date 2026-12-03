@@ -105,11 +105,11 @@ publish 自行 restore RID assets；不簽章，不使用 single-file、trimming
 正式 ZIP 僅在 publish 與內容檢查成功後上傳，缺檔使工作失敗。
 
 打包完整 publish 目錄，檢查 exe、Common、相依清單、WindowsDesktop／.NET Runtime、
-LICENSE.txt／ThirdPartyNotices.txt、內嵌 `assets/foxlink_logo.png` 及 ZIP 每個檔案；
+LICENSE.txt／THIRD-PARTY-NOTICES.TXT、內嵌 `assets/foxlink_logo.png` 及 ZIP 每個檔案；
 測試輸出、個人設定與 Python Core 不進交付物。
 名稱含完整建置 SHA、SDK、win-x64、CI run ID／attempt；內附 `build-info.json`
 區分實際 checkout SHA（PR 通常為 merge commit）與 PR head SHA，並記錄 CI run URL。
-Runtime 隨 publish 帶入的授權通知原樣保留，另從實際 ResolvedRuntimePack 複製各自 LICENSE／ThirdPartyNotices 至 licenses/，缺通知即失敗，Actions 僅為 CI 工具、不進 ZIP。
+Runtime 隨 publish 帶入的授權通知原樣保留，另從實際 ResolvedRuntimePack 複製各自 LICENSE／THIRD-PARTY-NOTICES 至 licenses/（.NET Runtime 包有 THIRD-PARTY-NOTICES，WindowsDesktop 包僅 LICENSE；缺 LICENSE 或全無通知即失敗），Actions 僅為 CI 工具、不進 ZIP。
 
 完整部署、建立兩個捷徑、工作目錄、連線／記錄及切換退回步驟見 [DEPLOYMENT.md](DEPLOYMENT.md)，
 該文件亦放入 ZIP。目標 Windows 11 x64，已含 .NET，不要求預裝 Runtime，無安裝精靈。

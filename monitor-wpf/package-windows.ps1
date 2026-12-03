@@ -40,14 +40,18 @@ try {
     $packsJson | Set-Content "$diagnostics/runtime-packs.json"
     $packs = ($packsJson -join "`n" | ConvertFrom-Json).Items.ResolvedRuntimePack
     if (@($packs).Count -lt 2) { throw 'Expected .NET and WindowsDesktop Runtime packs' }
+    $noticeTotal = 0
     foreach ($pack in $packs) {
         $noticeDir = New-Item -ItemType Directory -Path "$publish/licenses/$($pack.NuGetPackageId)/$($pack.NuGetPackageVersion)" -Force
-        foreach ($pattern in @('LICENSE*', 'ThirdPartyNotices*')) {
-            $notices = @(Get-ChildItem $pack.PackageDirectory -File -Filter $pattern)
-            if ($notices.Count -eq 0) { throw "Missing $pattern in $($pack.PackageDirectory)" }
-            $notices | Copy-Item -Destination $noticeDir
-        }
+        $licenses = @(Get-ChildItem $pack.PackageDirectory -File -Filter 'LICENSE*')
+        if ($licenses.Count -eq 0) { throw "Missing LICENSE* in $($pack.PackageDirectory)" }
+        $licenses | Copy-Item -Destination $noticeDir
+        # The .NET Runtime pack ships THIRD-PARTY-NOTICES.TXT; the WindowsDesktop pack ships LICENSE only.
+        $notices = @(Get-ChildItem $pack.PackageDirectory -File | Where-Object { $_.Name -like 'THIRD-PARTY-NOTICES*' -or $_.Name -like 'ThirdPartyNotices*' })
+        $notices | Copy-Item -Destination $noticeDir
+        $noticeTotal += $notices.Count
     }
+    if ($noticeTotal -eq 0) { throw 'No third-party notices found in any Runtime pack' }
     Copy-Item 'DEPLOYMENT.md' "$publish/DEPLOYMENT.md"
     $version = [ordered]@{
         builtCommit = $commit.Trim()
