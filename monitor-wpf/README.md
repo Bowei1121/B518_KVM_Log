@@ -1,4 +1,4 @@
-# B518 Monitor WPF 骨架（#224）
+# B518 Monitor WPF status 用戶端（#224／#225）
 
 獨立 C# status 用戶端，目標為已批准的 .NET 10 與 Windows 11。
 SDK 實測版本 `10.0.404`，局部 `global.json` 以此版本為基準，允許同一 feature band 的較新修補版（`latestPatch`），維持 .NET 10.0；從 repo 根目錄下指令時，先以 `dotnet --version` 確認版本（SDK 選擇從工作目錄向上找 global.json）。
@@ -14,7 +14,7 @@ dotnet build monitor-wpf/Monitor.sln --no-restore -p:EnableWindowsTargeting=true
 dotnet test monitor-wpf/Monitor.Common.Tests/Monitor.Common.Tests.csproj --no-build --no-restore
 ```
 
-Linux 僅能建置與跑 Monitor.Common.Tests；WPF 畫面必須在 Windows 11 驗證。2026-12-03 在 Linux（SDK 10.0.404）三項指令退出碼皆 0；審查修正後 xUnit 40 passed。
+Linux 僅能建置與跑 Monitor.Common.Tests；WPF 畫面必須在 Windows 11 驗證。#224 的歷史結果為 SDK 10.0.404、40 passed；**本輪 #225 未執行 build/test，不沿用舊結果宣稱新程式通過**。
 
 Windows 11 已安裝符合 `global.json` 的 .NET 10 SDK 並加入 `PATH` 後，在 repo 根目錄執行：
 
@@ -29,7 +29,7 @@ dotnet run --project monitor-wpf/Monitor.Wpf/Monitor.Wpf.csproj
 
 ## 畫面與設定
 
-啟動維持「尚未連線／無可用狀態」，顯示已載入的 Core 位址，沒有設備資料或連線按鈕。
+成功載入有效設定後，自動啟動 core_status 輪詢，顯示目前 Core 位址；未成功前不虛構設備。提供「測試連線」（ping）與「🔄 重連」。設定載入失敗時，必須保存成功才啟動連線。
 可編輯 host／port 並保存；預設 `127.0.0.1:5000`。
 僅接受文字 `127.0.0.1` 或不分大小寫的 `localhost`（移除首尾空白後固定轉為 IPv4 `127.0.0.1`）；不做 DNS 或網路探測。
 `::1`、`127.0.0.2`、遠端 IP／主機名稱均拒絕並提示「Core 僅接受本機連線」。
@@ -42,7 +42,7 @@ dotnet run --project monitor-wpf/Monitor.Wpf/Monitor.Wpf.csproj
 - 設定 JSON 必須有 `Host` 字串、`Port` 整數，未知欄位拒絕。
 - 設定不存在才使用預設值；損壞或無法讀取時提示錯誤，編輯欄呈現預設值並標示尚無有效已載入設定，保留原檔直到使用者明確保存。
 - 保存先寫同目錄唯一暫存檔再移至目的設定檔；成功後才更新畫面目前位址。讀寫、驗證與記錄錯誤都留在可複製的提示區，包含操作、目標及原因。
-- logger 失敗直接顯示，不遞迴記錄；關閉時記錄關閉事件，沒有持續持有的檔案、socket 或背景工作。
+- logger 失敗直接顯示，不遞迴記錄；關閉時停止 timer、取消 I/O、釋放自身 socket、解除事件訂閱並觀察背景工作，不接觸 Core 行程。
 
 `ClientPaths` 可注入完整根目錄；所有測試用唯一臨時目錄，清除後不污染使用者資料。不使用 Core 的設定或記錄目錄。
 
@@ -54,7 +54,7 @@ dotnet run --project monitor-wpf/Monitor.Wpf/Monitor.Wpf.csproj
 
 不做清單（依交辦單把關補充的已查證邊界）：
 
-- #225：TCP、ping／core_status 輪詢、envelope、重連、逾時、Core 重啟偵測。
+- #225 本輪新增上述 status channel 與必要 WPF 接線；驗證狀態見下方對照表。
 - #226：完整 status 畫面、雙語、Cruella 視覺、警示優先序、tooltip、倒數／閃爍與統計。
 - #227：Windows CI、self-contained ZIP 正式打包／發布／退回流程。
 - #228：Windows 11／8 台實機、DPI、斷線恢復、LabVIEW 並用與長跑。
@@ -94,3 +94,39 @@ Windows 啟動畫面：**not verified；not met／待 Windows 驗證**。
 - [ ] 關閉 WPF 不啟動、重啟或停止 Core。
 
 Linux build 即使成功也不能替代上述驗證，不宣稱整體 spec 0005 完成。
+
+## #225 行為與驗收對照（本輪未執行）
+
+`StatusProtocol.cs` 驗證完整 envelope，外層 status 與 data.status 分開；嚴格 UTF-8、LF，拒絕空行、半行 EOF、額外／舊行及錯誤型別。多行回覆逐行核對，額外回覆不會供下一筆請求使用，沒有 pipeline。`CoreSnapshot.Data`／Stations 保留全部 Core 原始欄位（含 kvm_pool、freeze_guard、重連、兩種心跳、讀取統計），null 不轉為零或正常。完整有效 core_status 才原子更新成功快照／時間；錯誤及 ping 都不會更新。
+
+`StatusClient.cs` 使用一條 status socket 與 SemaphoreSlim；timer 每 1.5 秒觸發，忙碌時直接略過，不排隊；測試連線忙碌時提示重試。建連最多 2 秒，讀寫合計 2 秒，均使用真正非同步取消。失敗清線，下次 timer 重建；重連／設定切換增加世代、取消在途工作，若 channel 仍忙，下次排程取得新 core_status。從未成功時 30 秒內 starting、之後 waiting、超過 120 秒 stopped_long（紅色），持續重試。曾成功後中斷再恢復，或 uptime 減少，提供 Core 重啟／恢復提示，不宣稱設備修復。
+
+UI 使用 Dispatcher 且套用前檢查世代／關閉狀態。離線時所有已知列改灰底「未連線」、KVM N/A、Current=null，沒有 Last status 或舊倒數；清單空白時「⚠ 未連上服務／請按 🔄 重試」，有列時「Core 未啟動」。內部 SuccessfulSnapshot 僅供診斷與 uptime 比較，UI 只綁 Rows。完整視覺與倒數由 #226 完成。
+
+`App.xaml.cs` 在視窗初始化前掛 DispatcherUnhandledException，使用 ExceptionLogging 將 Exception.ToString 寫至既有 client.log；logger 失敗直接顯示路徑及原因、不遞迴、不再拋出。**不設 Handled=true，保留 WPF 預設結束行為**。背景 I/O 邊界自行捕捉例外、記錄並轉為中斷；正常取消不記錄崩潰。
+
+| 條件 | 新增 xUnit 具體名稱（均未執行／待外部驗證） |
+| --- | --- |
+| 1 | RequestsUseOnlyAllowedCommonFieldsAndUniqueIds；PollingAndManualActionsShareOneSerializedStatusChannel；PollingSkipsBusyTicksWithoutQueuingRequests |
+| 2 | RequestsAreUtf8WithoutBomAndLfTerminated；FragmentedReplyIsAppliedOnlyAfterLf；CoalescedReplyLinesAreFramedAndValidatedIndividually；PartialLineEofAndEmptyLineInvalidateConnection |
+| 3 | MismatchedEnvelopeNeverUpdatesSuccessfulSnapshot；MalformedReplyNeverUpdatesSuccessfulSnapshot；EnvelopeStatusWinsOverPayloadStatusAndMessage；NonOkAndInconsistentErrorRepliesAreRejected |
+| 4 | EveryCoreFailureMakesAllKnownRowsOfflineWithNaLights；LateReplyFromCancelledConnectionCannotOverwriteNewSnapshot；ReconnectUsesFreshSocketAndFreshCoreStatus；RecoveryAndLowerUptimeReportCoreRestartWithoutRepairClaims；PingSuccessDoesNotRestoreLiveDeviceState；InitialUnavailableStateHasNoInventedDevices；CoreIndicatorUsesThirtySecondGraceAndOverOneHundredTwentySecondRedThreshold；ProductionPollingAndIoTimeoutsMatchTkParameters；ClosingCancelsPendingIoAndStopsFurtherTraffic |
+| 5 | PythonCoreSamplesRoundTripThroughLoopback（先擷取 python-core.json）；EmptyEightAndVariableStationListsFollowCoreExactly；NullableRetryAndUnreadReadingFieldsRemainUnknown；StationFlagsRemainIndependentOfStatusText |
+| 6 | TrafficContainsOnlyScheduledCoreStatusAndExplicitPing；EightDevicesUseOneStatusConnection；ClosingClientLeavesFakeCoreServingOtherClients |
+| PR #230 建議 8 | UnexpectedExceptionIsWrittenToClientLogWithStackTrace；ExceptionLogFailureIsReportedWithoutRecursiveLogging（Common 測試不代表 Dispatcher 已驗證） |
+
+本輪新增 29 個 xUnit 測試方法，可展開 51 個案例（Python Core 案例需先擷取樣本，已移除 Skip）；此為原始碼盤點，不是執行結果。
+
+FakeCore 是真實 TcpListener 127.0.0.1:0，記錄 socket、bytes、時間及每次回覆片段；情境以同步訊號控制，timer 忙碌測試使用可控制 TimeProvider，不實等 30／120 秒。I/O timeout 測試仍使用實際 2 秒及 loopback。樣本來源、流量輸出與擷取方法見 [Fixtures/README.md](Monitor.Common.Tests/Fixtures/README.md)。**本輪沒有實際 transcript／通過數／退出碼可宣稱。**
+
+外部先執行 `capture_core_samples.py` 擷取 Python 樣本（空清單使用 server 預設空 registry，詳見 Fixtures 說明），再於 repo 根目錄執行（沿用已還原套件）：
+
+```bash
+/home/box/.dotnet/dotnet build monitor-wpf/Monitor.sln --no-restore -p:EnableWindowsTargeting=true
+/home/box/.dotnet/dotnet test monitor-wpf/Monitor.sln --no-restore -p:EnableWindowsTargeting=true --logger "console;verbosity=detailed"
+PYTHONPATH=host-app /workspace/.venv-kvm-tk/bin/python -m pytest tests/test_core_protocol.py tests/test_protocol_envelope.py tests/test_tcp_server.py -q
+git diff --check
+git diff --name-only
+```
+
+本輪未執行上述 build/test（交辦單規定由外部執行），不宣稱新測試通過或 Python 122 passed。原 40 案例、既有 Python 測試及套件版本均未改。Windows 11 仍需驗證等待／逾時／重連／關閉時可操作、Dispatcher 注入例外寫 log、全灰 N/A 與恢復提示。#227 承接 Windows CI／publish／ZIP；#228 承接八台與 LabVIEW 隔離、Core 10 秒／KVM 30 秒各三次、watchdog 額外耗時、兩小時長跑及後續完整畫面的 DPI。測試站名與 Cruella 原稿仍依 spec 留待後續，不阻擋本輪連線實作。
