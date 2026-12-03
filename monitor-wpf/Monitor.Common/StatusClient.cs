@@ -24,7 +24,12 @@ public sealed class StatusClient : IAsyncDisposable
     private bool closed, live, restarted;
     private CoreSnapshot? snapshot;
     private DateTimeOffset? successfulAt;
-    private readonly DateTimeOffset started;
+    private readonly long started;
+    private long? successfulStamp, noticeStamp;
+    private string? lastFailure, recentEvent;
+    public static readonly TimeSpan NoticeDuration = TimeSpan.FromSeconds(15);
+    public string? RecentEvent { get { lock (sync) return noticeStamp is long at && clock.GetElapsedTime(at) < NoticeDuration ? recentEvent : null; } }
+    public double SnapshotAge { get { lock (sync) return successfulStamp is long at ? clock.GetElapsedTime(at).TotalSeconds : 0; } }
     private string? error;
     private ITimer? polling;
     private Task active = Task.CompletedTask;
@@ -33,7 +38,7 @@ public sealed class StatusClient : IAsyncDisposable
     public StatusClient(CoreSettings settings, TimeProvider? clock = null, Action<string>? log = null)
     {
         this.settings = CoreSettings.Validate(settings.Host, settings.Port.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        this.clock = clock ?? TimeProvider.System; this.log = log; started = this.clock.GetUtcNow();
+        this.clock = clock ?? TimeProvider.System; this.log = log; started = this.clock.GetTimestamp();
     }
     public StatusView View { get { lock (sync) return Project(); } }
     public void Start()
@@ -42,8 +47,8 @@ public sealed class StatusClient : IAsyncDisposable
         {
             if (closed || polling is not null) return;
             polling = clock.CreateTimer(_ => Tick(), null, PollInterval, PollInterval);
-            Tick();
         }
+        Tick();
     }
     private void Tick()
     {
@@ -51,7 +56,7 @@ public sealed class StatusClient : IAsyncDisposable
         {
             lock (sync)
             {
-                if (!closed && active.IsCompleted) active = RequestAsync("core_status", lifetime.Token);
+                if (!closed && active.IsCompleted) active = Task.Run(() => RequestAsync("core_status", lifetime.Token));
             }
         }
         catch (Exception e)
@@ -150,6 +155,8 @@ public sealed class StatusClient : IAsyncDisposable
                 {
                     var next = new CoreSnapshot(data);
                     restarted = snapshot is not null && (!live || next.Uptime < snapshot.Uptime);
+                    if (restarted) { noticeStamp = clock.GetTimestamp(); recentEvent = next.Uptime < snapshot!.Uptime ? "restart" : "recovery"; }
+                    successfulStamp = clock.GetTimestamp(); lastFailure = null;
                     snapshot = next; successfulAt = clock.GetUtcNow(); live = true; error = null; Publish();
                 }
             }
@@ -157,15 +164,19 @@ public sealed class StatusClient : IAsyncDisposable
         }
         catch (Exception e)
         {
+            string? failureLog = null;
             lock (sync)
             {
                 if (acquired && !closed && mine == generation)
                 {
                     socket?.Dispose(); socket = null; live = false; error = e.Message;
-                    if (e is not OperationCanceledException || !linked.IsCancellationRequested) SafeLog(e.ToString());
+                    var reason = e.GetType().FullName + ": " + e.Message;
+                    if (lastFailure != reason && (e is not OperationCanceledException || !linked.IsCancellationRequested)) failureLog = e.ToString();
+                    lastFailure = reason;
                     Publish();
                 }
             }
+            if (failureLog is not null) SafeLog(failureLog);
             return false;
         }
         finally { if (acquired) channel.Release(); }
@@ -174,11 +185,11 @@ public sealed class StatusClient : IAsyncDisposable
     private void Publish()
     {
         try { Changed?.Invoke(Project()); }
-        catch (Exception e) { SafeLog(e.ToString()); }
+        catch (Exception e) { _ = Task.Run(() => SafeLog(e.ToString())); }
     }
     private StatusView Project()
     {
-        var seconds = (clock.GetUtcNow() - (successfulAt ?? started)).TotalSeconds;
+        var seconds = clock.GetElapsedTime(successfulStamp ?? started).TotalSeconds;
         var indicator = live ? "ok" : seconds > 120 ? "stopped_long" : snapshot is null && seconds < 30 ? "starting" : "waiting";
         var rows = snapshot?.Stations.Select(row =>
         {

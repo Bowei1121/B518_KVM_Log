@@ -91,13 +91,18 @@ public sealed class ClientStorage(ClientPaths paths)
         }
     }
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, object> LogLocks = new(StringComparer.OrdinalIgnoreCase);
+
     // 呼叫者直接顯示錯誤，不將 logger 失敗再次送回 logger。
     public string? Log(string message)
     {
         try
         {
+            lock (LogLocks.GetOrAdd(Path.GetFullPath(paths.LogFile), _ => new object()))
+            {
             Directory.CreateDirectory(paths.LogDirectory);
             File.AppendAllText(paths.LogFile, $"{DateTimeOffset.UtcNow:O} {message.Replace("\r", " ").Replace("\n", " ")}{Environment.NewLine}");
+            }
             return null;
         }
         catch (Exception e) when (Expected(e)) { return Failure("寫入用戶端記錄", paths.LogFile, e); }

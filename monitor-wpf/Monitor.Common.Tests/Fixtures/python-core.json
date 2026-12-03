@@ -1,6 +1,6 @@
 {
   "source": "Python TcpJsonServer loopback",
-  "commit": "070bcc2a5e158417ce803f211110f122c65e0ddd",
+  "commit": "b04e33d44a6420b07c94b02355c69e98b9b18501",
   "method": "capture_core_samples.py; OfflinePool; ephemeral port; default empty registry or validated synthetic registry; real Python replies",
   "dynamic_fields": [
     "req_id",
@@ -65,7 +65,7 @@
         "elapsed_sec": 0.0,
         "data": {
           "status": "running",
-          "uptime_seconds": 0.01,
+          "uptime_seconds": 0.0,
           "active_connections": 1,
           "busy_devices": [],
           "kvm_pool": {
@@ -343,8 +343,8 @@
               "last_connect_error": null
             },
             {
-              "station": "DFU",
-              "device": "DFU-07",
+              "station": "FCT",
+              "device": "FCT-01",
               "kvm_ip": "192.0.2.7",
               "status": "DISCONNECTED",
               "is_busy": false,
@@ -371,8 +371,8 @@
               "last_connect_error": null
             },
             {
-              "station": "DFU",
-              "device": "DFU-08",
+              "station": "BT",
+              "device": "BT-01",
               "kvm_ip": "192.0.2.8",
               "status": "DISCONNECTED",
               "is_busy": false,

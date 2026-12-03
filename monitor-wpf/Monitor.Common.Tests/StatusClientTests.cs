@@ -162,7 +162,10 @@ public class StatusClientTests(Xunit.Abstractions.ITestOutputHelper output)
     private sealed class Clock : TimeProvider
     {
         public DateTimeOffset Now = DateTimeOffset.UnixEpoch;
-        public override DateTimeOffset GetUtcNow() => Now;
+        public TimeSpan WallOffset;
+        public override DateTimeOffset GetUtcNow() => Now + WallOffset;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => (Now - DateTimeOffset.UnixEpoch).Ticks;
         private ManualTimer? timer;
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
             => timer = new ManualTimer(callback, state);
@@ -179,7 +182,8 @@ public class StatusClientTests(Xunit.Abstractions.ITestOutputHelper output)
     [Fact]
     public async Task CoreIndicatorUsesThirtySecondGraceAndOverOneHundredTwentySecondRedThreshold()
     {
-        await using var core = new FakeCore(); var clock = new Clock(); await using var client = new StatusClient(core.Settings, clock);
+        var clock = new Clock(); await using var client = new StatusClient(new CoreSettings(), clock);
+        clock.WallOffset = TimeSpan.FromDays(3);
         foreach (var (seconds, expected) in new[] { (0, "starting"), (29, "starting"), (30, "waiting"), (120, "waiting"), (121, "stopped_long") })
         { clock.Now = DateTimeOffset.UnixEpoch.AddSeconds(seconds); Assert.Equal(expected, client.View.Indicator); }
     }
@@ -194,7 +198,7 @@ public class StatusClientTests(Xunit.Abstractions.ITestOutputHelper output)
     {
         await using var core = new FakeCore(); core.Reply = async (req, stream, token) => await FakeCore.Send(stream, FakeCore.Envelope(req, FakeCore.Data(count)), token);
         await using var client = new StatusClient(core.Settings); Assert.True(await client.PollOnceAsync()); Assert.Equal(count, client.View.Rows.Count);
-        Assert.Equal(Enumerable.Range(1, count).Select(i => $"DFU-{i:00}"), client.View.Rows.Select(row => row.Device));
+        Assert.Equal(count == 8 ? Enumerable.Range(1,6).Select(i => $"DFU-{i:00}").Concat(new[] { "FCT-01", "BT-01" }) : Enumerable.Range(1, count).Select(i => $"DFU-{i:00}"), client.View.Rows.Select(row => row.Device));
     }
     [Fact]
     public async Task NullableRetryAndUnreadReadingFieldsRemainUnknown()
@@ -359,10 +363,10 @@ public class StatusClientTests(Xunit.Abstractions.ITestOutputHelper output)
     {
         await using var core = new FakeCore(); var entered = Signal();
         core.Reply = async (_, _, token) => { entered.TrySetResult(); await Task.Delay(Timeout.Infinite, token); };
-        var client = new StatusClient(core.Settings); client.Start(); await Wait(entered.Task);
+        var clock = new Clock(); var client = new StatusClient(core.Settings, clock); client.Start(); await Wait(entered.Task);
         await Wait(client.DisposeAsync().AsTask()); var count = core.Transcript.Count;
         Assert.False(await client.PollOnceAsync()); Assert.False(await client.TestConnectionAsync());
-        await Task.Delay(StatusClient.PollInterval + TimeSpan.FromMilliseconds(100)); Assert.Equal(count, core.Transcript.Count);
+        clock.Tick(); Assert.Equal(count, core.Transcript.Count);
     }
     [Fact]
     public async Task ClosingClientLeavesFakeCoreServingOtherClients()
@@ -380,10 +384,14 @@ public class StatusClientTests(Xunit.Abstractions.ITestOutputHelper output)
             await FakeCore.Send(stream, FakeCore.Envelope(req), token);
             if (req["cmd"]!.GetValue<string>() == "core_status" && Interlocked.Increment(ref statuses) == 2) second.TrySetResult();
         };
-        var client = new StatusClient(core.Settings);
+        var clock = new Clock(); var client = new StatusClient(core.Settings, clock);
         client.Changed += view => { if (view.Live && Volatile.Read(ref statuses) >= 2) applied.TrySetResult(); };
-        client.Start(); await Wait(second.Task); await Wait(applied.Task);
+        var first = Signal(); client.Changed += view => { if (view.Live) first.TrySetResult(); };
+        client.Start(); await Wait(first.Task);
+        // Explicit ping is a channel-release barrier; only the clock tick may request the second status.
         await Wait(Task.Run(async () => { while (!await client.TestConnectionAsync()) await Task.Yield(); }));
+        Assert.Equal(1, Volatile.Read(ref statuses));
+        clock.Tick(); await Wait(second.Task); await Wait(applied.Task);
         Assert.True(await client.ReconnectAsync()); await client.DisposeAsync();
         var transcript = core.Transcript.ToArray();
         foreach (var entry in core.WireTranscript) output.WriteLine(JsonSerializer.Serialize(entry));
@@ -450,4 +458,41 @@ public class StatusClientTests(Xunit.Abstractions.ITestOutputHelper output)
         }
         finally { File.Delete(root); }
     }
+    [Fact]
+    public async Task DuplicateFailuresLogOnceAndChangedReasonLogsAgainOutsideStateLock()
+    {
+        await using var core = new FakeCore(); var reason="internal_error";
+        core.Reply=async(req,stream,token)=> { var reply=FakeCore.Envelope(req); reply["status"]="error"; reply["error"]=reason; await FakeCore.Send(stream,reply,token); };
+        var logs=new List<string>(); StatusClient? client=null;
+        client=new StatusClient(core.Settings,log:message=> {
+            // Reading View from another thread must finish while the logger is executing.
+            Assert.True(Task.Run(()=>client!.View).Wait(TimeSpan.FromSeconds(1)));
+            logs.Add(message);
+        });
+        await using var cleanup=client;
+        Assert.False(await client.PollOnceAsync()); Assert.False(await client.PollOnceAsync()); Assert.Single(logs);
+        reason="server_shutting_down"; Assert.False(await client.PollOnceAsync()); Assert.Equal(2,logs.Count);
+    }
+    [Fact]
+    public async Task NoticeSurvivesNextPollExpiresMonotonicallyAndManualReconnectIsRecovery()
+    {
+        await using var core=new FakeCore(); var clock=new Clock(); double uptime=100;
+        core.Reply=async(req,stream,token)=>await FakeCore.Send(stream,FakeCore.Envelope(req,FakeCore.Data(1,uptime)),token);
+        await using var client=new StatusClient(core.Settings,clock);
+        Assert.True(await client.PollOnceAsync()); uptime=1; Assert.True(await client.PollOnceAsync()); Assert.Equal("restart",client.RecentEvent);
+        clock.Now=clock.Now.AddSeconds(1.5); uptime=2; Assert.True(await client.PollOnceAsync()); Assert.Equal("restart",client.RecentEvent);
+        clock.Now=clock.Now.Add(StatusClient.NoticeDuration); Assert.Null(client.RecentEvent);
+        uptime=3; Assert.True(await client.ReconnectAsync()); Assert.Equal("recovery",client.RecentEvent);
+    }
+    [Fact]
+    public async Task SimulatedWatchdogBackoffDoesNotImposeTenSecondRecoveryDeadline()
+    {
+        await using var core=new FakeCore(); var clock=new Clock(); await using var client=new StatusClient(core.Settings,clock);
+        Assert.True(await client.PollOnceAsync());
+        using(var cancellation=new CancellationTokenSource()) { cancellation.Cancel(); Assert.False(await client.PollOnceAsync(cancellation.Token)); }
+        clock.Now=clock.Now.AddSeconds(20); Assert.False(client.View.Live);
+        Assert.True(await client.PollOnceAsync()); Assert.True(client.View.Live); Assert.Equal("recovery",client.RecentEvent);
+        // Synthetic elapsed time, not a measurement of real watchdog or Core recovery.
+    }
+
 }

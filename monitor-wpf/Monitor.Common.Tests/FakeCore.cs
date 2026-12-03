@@ -71,7 +71,7 @@ internal sealed class FakeCore : IAsyncDisposable
         var stations = new JsonArray();
         for (var i = 0; i < count; i++) stations.Add(new JsonObject
         {
-            ["device"] = $"DFU-{i + 1:00}", ["station"] = "DFU", ["kvm_ip"] = $"192.0.2.{i+1}", ["status"] = "BUSY",
+            ["device"] = count == 8 && i >= 6 ? (i == 6 ? "FCT-01" : "BT-01") : $"DFU-{i + 1:00}", ["station"] = count == 8 && i >= 6 ? (i == 6 ? "FCT" : "BT") : "DFU", ["kvm_ip"] = $"192.0.2.{i+1}", ["status"] = "BUSY",
             ["is_busy"] = true, ["is_frozen"] = true, ["is_connected"] = false,
             ["is_heartbeat_stopped"] = true, ["is_heartbeat_not_found"] = true,
             ["connect_fail_count"] = 0, ["connect_failed"] = false, ["retrying"] = false,
