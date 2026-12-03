@@ -127,22 +127,21 @@ Runtime 隨 publish 帶入的授權通知原樣保留，另從實際 ResolvedRun
 
 ### 交付證據邊界
 
-本輪本機測試結果及未執行原因記於 PR 描述；不沿用前節 #226 歷史結果作本輪證據。
-GitHub Windows CI／TRX／正式 ZIP：待 CI，run URL：待 push 後補。
+本輪本機實際結果如下；Windows CI／TRX／正式 ZIP 已驗證成功。
+首次 run 47125835877 失敗：Windows build 0 warning、test 135 passed，但 package-windows.ps1 找不到 `ThirdPartyNotices*`；實際檔名為 `THIRD-PARTY-NOTICES.TXT`，WindowsDesktop runtime pack 只有 LICENSE。已於 commit `8196b9c` 修正。
+修正後 [PR run 47126355040](https://github.com/Bowei1121/B518_KVM_Log/actions/runs/47126355040) 成功（push run 47126343373 也成功），Windows 上 135 passed，已上傳 ZIP artifact `monitor-wpf-win-x64-95d8d4d9152af57c3a4a11d0039751b74c9b6ed8-47126355040-1`（65083354 bytes）與 diagnostics artifact。
 Windows 11 部署及無預裝 Runtime 啟動證據：deferred to #228。
 #228 的真實設備、恢復、DPI、LabVIEW 並用與兩小時長跑另行驗證，CI 不代表現場驗收通過。
 
 
 ### #227 本輪本機結果（2026-12-03）
 
-- 指定 C# test：exit 1，MSB1025／SocketException (13) Permission denied；
-  補試 `-m:1 -nodeReuse:false` 後 restore／編譯成功，testhost 仍因 socket 權限中止。
-  無案例執行統計，不能宣稱 135 passed；未改、刪除、Skip 既有測試。
-- 補充 `dotnet build -p:EnableWindowsTargeting=true -m:1 -nodeReuse:false --no-restore`：exit 0，0 warning／0 error。
-- 指定 Linux win-x64 self-contained publish：exit 1，NU1301，NuGet 簽章資訊端點連線 Permission denied，無交付 ZIP。
-- 指定 Python 三檔回歸：因持續 socket／server 啟動錯誤中止，exit 130，無完整統計；
-  補充 `--maxfail=1` 首錯診斷為 4 passed／1 failed／0 skipped，exit 1，socketpair sendall Operation not permitted。
-  需 sandbox 外重跑原完整命令，不能宣稱本輪 122 passed。
-- YAML safe_load 與觸發 paths／權限／單一 Windows job 檢查通過；git diff --check 通過。
-  本機無 pwsh／actionlint，未執行腳本／actionlint，未安裝系統套件。
-- Windows CI run URL：待 push 後補；Windows 11 部署與無預裝 Runtime 啟動證據：deferred to #228。
+呼叫者於 2026-12-03（Asia/Taipei）在 sandbox 外取得實際結果：
+
+- `cd monitor-wpf && dotnet test -p:EnableWindowsTargeting=true`：135 passed、0 failed、0 skipped、exit 0。
+- 在 `monitor-wpf/` 執行 Linux `dotnet publish Monitor.Wpf -c Release -r win-x64 --self-contained true -p:EnableWindowsTargeting=true`：成功，259 個檔案。
+- `PYTHONPATH=host-app python -m pytest tests/test_core_protocol.py tests/test_protocol_envelope.py tests/test_tcp_server.py -q`：122 passed。
+- YAML `safe_load` 通過；觸發 push／pull_request（paths：`monitor-wpf/**` 與 `.github/workflows/monitor-wpf-windows.yml`）及 workflow_dispatch。
+- 本機沒有 pwsh／actionlint，未執行本機 PowerShell 腳本與 actionlint。
+
+CI 失敗修正與文件結果更新：Codex gpt-6.1-sol workspace-write（修正 commit 由 bot 手動套用 notice 檔名修正）
