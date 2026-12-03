@@ -147,6 +147,7 @@ public sealed class StatusClient : IAsyncDisposable
                 throw new IOException("Extra reply line.");
             }
             if (buffer.Count != 0) throw new IOException("Unexpected trailing reply bytes.");
+            string? restartLog = null;
             lock (sync)
             {
                 linked.Token.ThrowIfCancellationRequested();
@@ -155,11 +156,17 @@ public sealed class StatusClient : IAsyncDisposable
                 {
                     var next = new CoreSnapshot(data);
                     restarted = snapshot is not null && (!live || next.Uptime < snapshot.Uptime);
-                    if (restarted) { noticeStamp = clock.GetTimestamp(); recentEvent = next.Uptime < snapshot!.Uptime ? "restart" : "recovery"; }
+                    if (restarted)
+                    {
+                        noticeStamp = clock.GetTimestamp(); recentEvent = next.Uptime < snapshot!.Uptime ? "restart" : "recovery";
+                        if (recentEvent == "restart")
+                            restartLog = $"Core restart detected at {clock.GetUtcNow():O}";
+                    }
                     successfulStamp = clock.GetTimestamp(); lastFailure = null;
                     snapshot = next; successfulAt = clock.GetUtcNow(); live = true; error = null; Publish();
                 }
             }
+            if (restartLog is not null) SafeLog(restartLog);
             return true;
         }
         catch (Exception e)
