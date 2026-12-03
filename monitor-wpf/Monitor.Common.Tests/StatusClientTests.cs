@@ -485,6 +485,52 @@ public class StatusClientTests(Xunit.Abstractions.ITestOutputHelper output)
         uptime=3; Assert.True(await client.ReconnectAsync()); Assert.Equal("recovery",client.RecentEvent);
     }
     [Fact]
+    public async Task RestartLogsDetectionTimeOnceWhileNoticeRemainsAndRecoveryDoesNotLog()
+    {
+        await using var core = new FakeCore();
+        var clock = new Clock { Now = new DateTimeOffset(2026, 12, 3, 15, 49, 0, TimeSpan.Zero) };
+        double uptime = 100;
+        core.Reply = async (req, stream, token) =>
+            await FakeCore.Send(stream, FakeCore.Envelope(req, FakeCore.Data(1, uptime)), token);
+        var logs = new List<string>();
+        StatusClient? client = null;
+        client = new StatusClient(core.Settings, clock, message =>
+        {
+            // Logging must not hold the state lock.
+            if (!Task.Run(() => client!.View).Wait(TimeSpan.FromSeconds(1)))
+                logs.Add("State lock held during logging");
+            logs.Add(message);
+        });
+        await using var cleanup = client;
+        Assert.Equal(TimeSpan.FromSeconds(15), StatusClient.NoticeDuration);
+        Assert.True(await client.PollOnceAsync());
+        Assert.Empty(logs);
+        uptime = 1;
+        Assert.True(await client.PollOnceAsync());
+        Assert.Equal("restart", client.RecentEvent);
+        Assert.Equal($"Core restart detected at {clock.Now:O}", Assert.Single(logs));
+        clock.Now = clock.Now.AddSeconds(14.999);
+        uptime = 16;
+        Assert.True(await client.PollOnceAsync());
+        Assert.Equal("restart", client.RecentEvent);
+        Assert.Single(logs);
+        clock.Now = clock.Now.AddMilliseconds(1);
+        Assert.Null(client.RecentEvent);
+        uptime = 17;
+        Assert.True(await client.ReconnectAsync());
+        Assert.Equal("recovery", client.RecentEvent);
+        Assert.Single(logs);
+        using (var cancellation = new CancellationTokenSource())
+        {
+            cancellation.Cancel();
+            Assert.False(await client.PollOnceAsync(cancellation.Token));
+        }
+        uptime = 18;
+        Assert.True(await client.PollOnceAsync());
+        Assert.Equal("recovery", client.RecentEvent);
+        Assert.Single(logs);
+    }
+    [Fact]
     public async Task SimulatedWatchdogBackoffDoesNotImposeTenSecondRecoveryDeadline()
     {
         await using var core=new FakeCore(); var clock=new Clock(); await using var client=new StatusClient(core.Settings,clock);
