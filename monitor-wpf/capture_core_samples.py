@@ -27,8 +27,9 @@ class OfflinePool:
 
 
 def capture(count):
-    devices = {f"DFU-{i+1:02}": {"station": "DFU", "kvm_ip": f"192.0.2.{i+1}", "channels": 4}
-               for i in range(count)}
+    ids = [f"DFU-{i+1:02}" for i in range(6)] + ["FCT-01", "BT-01"] if count == 8 else [f"DFU-{i+1:02}" for i in range(count)]
+    devices = {device: {"station": device.split("-")[0], "kvm_ip": f"192.0.2.{i+1}", "channels": 4}
+               for i, device in enumerate(ids)}
     # Omit the registry for the server default DeviceRegistry([]); file validation rejects empty lists.
     registry_options = {"device_registry": DeviceRegistry.from_text(json.dumps(devices))} if count else {}
     server = TcpJsonServer(host="127.0.0.1", port=0, kvm_pool=OfflinePool(), **registry_options)

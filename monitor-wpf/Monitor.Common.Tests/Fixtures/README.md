@@ -5,7 +5,7 @@
 使用現有 Python 環境擷取實際回覆（僅綁定 loopback）：
 
 ```bash
-/workspace/.venv-kvm-tk/bin/python monitor-wpf/capture_core_samples.py
+python monitor-wpf/capture_core_samples.py
 ```
 
 腳本使用獨立 `127.0.0.1:0`、預設空 registry／8／3 台測試 registry 與完全沒有 KVM 網路能力的 OfflinePool，僅送 ping、core_status（含版本驗證錯誤），不接觸已運作 Core。輸出 `python-core.json` 記錄 commit、方式、動態欄位與完整 requests/replies；JSON 會複製到測試輸出目錄。需原有 Core 的 Python 相依，腳本本身不安裝套件。
@@ -14,6 +14,8 @@
 
 `PythonCoreSamplesRoundTripThroughLoopback` 已移除 `Fact.Skip`，有樣本即直接執行；缺少 `python-core.json` 時明確失敗並提示先擷取，避免誤報通過。測試通過後才可宣稱現行 Core 相容性已驗證；此測試只替換 req_id 以配對新 loopback 請求，其餘 envelope、payload、nullable 原樣重播。原始 Python 測試中簡化 client 與「不含 null」通則未當作本票完整 envelope／§5.9 的驗證規則。
 
-本輪沙箱試跑擷取腳本，已越過空 registry 建構，但 `asyncio.start_server` 無法綁定 `127.0.0.1:0`，最後 `TcpJsonServer.start()` 逾時，退出碼 1；未產生 `python-core.json`，須於外部執行上述指令後再跑 .NET 測試。
+呼叫者於 2026-12-03（Asia/Taipei）已在 sandbox 外重取 `python-core.json`，來源 commit `b04e33d`，8 台為 DFU-01～06、FCT-01、BT-01；真實 Python handler 經 loopback、OfflinePool 產生，非實機資料。`PythonCoreSamplesRoundTripThroughLoopback` 隨正式 126 案例通過（0 failed、0 skipped，exit 0）。
+
+`PresentationTests.SyntheticNonNullStatisticsAreValidatedAndDisplayed` 為明確合成的非 null 統計／重試案例（ITU709／ITU601、影格尺寸、比例、樣本數、原因與年齡）；`FakeCore.Data(8)` 已對齊目標組成。兩者皆非實機資料。
 
 `TrafficContainsOnlyScheduledCoreStatusAndExplicitPing` 執行時會透過 xUnit output 輸出 JSONL：Socket、Direction、At、Base64。解碼 Base64 可逐筆查看實際 wire bytes；分段回覆也逐次記錄。請使用詳細 console logger 或 TRX 保存，不把本說明當作已跑的流量證據。
