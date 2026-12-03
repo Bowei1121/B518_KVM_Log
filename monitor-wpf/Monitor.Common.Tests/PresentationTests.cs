@@ -28,7 +28,7 @@ public class PresentationTests
         if (frozen) Assert.Contains("Frame frozen", result.Tooltip);
         if (stopped) Assert.Contains("Heartbeat stopped", result.Tooltip);
         if (missing) Assert.Contains("Heartbeat not found", result.Tooltip);
-        Assert.Contains($"Executing command: {busy}", result.Tooltip);
+        Assert.Contains($"Executing command: {(busy ? "Yes" : "No")}", result.Tooltip);
     }
     [Theory]
     [InlineData("IDLE",true,false,"Connected")]
@@ -70,7 +70,7 @@ public class PresentationTests
     {
         var row = Row(); row["connect_fail_count"] = 1;
         var en = Present(row); var zh = Present(row, UiLanguage.TraditionalChinese);
-        Assert.Contains("Unknown / no data", en.State); Assert.Contains("未知／尚無資料", zh.State);
+        Assert.Equal("Retry time unknown (1/3)", en.State); Assert.Equal("重試時間未知（1/3）", zh.State);
         Assert.Contains("Unknown / no data", en.Statistics); Assert.Contains("未知／尚無資料", zh.Statistics);
         Assert.Contains("not live frame inspection", en.Statistics); Assert.Contains("非即時影格檢測", zh.Statistics);
     }
@@ -96,7 +96,7 @@ public class PresentationTests
         var sources = Enumerable.Range(1,8).Select(i => Source(row) with { Device=$"DFU-{i:00}" }).ToArray();
         var view = new StatusView(0,false,null,null,"waiting","",null,false,sources);
         var projected=StatusPresentation.Project(view,UiLanguage.TraditionalChinese,100);
-        Assert.All(projected.Rows, item=> { Assert.Equal("未連線",item.State); Assert.Equal("N/A",item.KvmLight); Assert.False(item.Blink); Assert.Equal("#F5F5F5",item.Background); });
+        Assert.All(projected.Rows, item=> { Assert.Equal("未連線",item.State); Assert.Equal("未知",item.KvmLight); Assert.False(item.Blink); Assert.Equal("#F5F5F5",item.Background); });
         Assert.False(projected.Alarm); Assert.Empty(projected.AlarmList);
     }
     [Theory][InlineData(0)][InlineData(3)][InlineData(8)][InlineData(14)]

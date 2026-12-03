@@ -388,9 +388,10 @@ public class StatusClientTests(Xunit.Abstractions.ITestOutputHelper output)
         client.Changed += view => { if (view.Live && Volatile.Read(ref statuses) >= 2) applied.TrySetResult(); };
         var first = Signal(); client.Changed += view => { if (view.Live) first.TrySetResult(); };
         client.Start(); await Wait(first.Task);
-        await Wait(Task.Run(async () => { while (!await client.PollOnceAsync()) await Task.Yield(); }));
-        clock.Tick(); await Wait(second.Task); await Wait(applied.Task);
+        // Explicit ping is a channel-release barrier; only the clock tick may request the second status.
         await Wait(Task.Run(async () => { while (!await client.TestConnectionAsync()) await Task.Yield(); }));
+        Assert.Equal(1, Volatile.Read(ref statuses));
+        clock.Tick(); await Wait(second.Task); await Wait(applied.Task);
         Assert.True(await client.ReconnectAsync()); await client.DisposeAsync();
         var transcript = core.Transcript.ToArray();
         foreach (var entry in core.WireTranscript) output.WriteLine(JsonSerializer.Serialize(entry));

@@ -7,10 +7,11 @@ public partial class MainWindow : Window
 {
     private ClientStorage? storage;
     private StatusClient? statusClient;
-    private bool closing, cleaned;
+    private bool closing;
+    private readonly CloseCoordinator closeCoordinator = new();
     private CoreSettings appliedSettings = new();
     private readonly FeedbackBuffer feedback = new();
-    private readonly System.Collections.ObjectModel.ObservableCollection<PresentedStation> displayedRows = [];
+    private readonly StationRowCollection displayedRows = [];
     private UiLanguage language = UiLanguage.English;
     private readonly System.Windows.Threading.DispatcherTimer displayTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private static System.Windows.Media.Brush Brush(string color) => (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString(color)!;
@@ -43,15 +44,12 @@ public partial class MainWindow : Window
         if (closing) return;
         var view = statusClient?.View ?? new StatusView(0,false,null,null,"invalid_host","",null,false,[]);
         var projected = StatusPresentation.Project(view, language, statusClient?.SnapshotAge ?? 0);
-        while (displayedRows.Count > projected.Rows.Count) displayedRows.RemoveAt(displayedRows.Count - 1);
-        for (var i = 0; i < projected.Rows.Count; i++)
-            if (i >= displayedRows.Count) displayedRows.Add(projected.Rows[i]);
-            else if (displayedRows[i] != projected.Rows[i]) displayedRows[i] = projected.Rows[i];
+        displayedRows.Apply(projected.Rows);
         AlarmIcon.Text = projected.Alarm ? string.Join("", projected.Rows.Where(row => row.Foreground == "#FFFFFF").Select(row=>row.Icon).Distinct()) : "";
         AlarmIcon.Visibility = projected.Alarm ? Visibility.Visible : Visibility.Collapsed;
         AlarmList.Text = projected.AlarmList; AlarmList.ToolTip = projected.AlarmList;
         AlarmList.Visibility = projected.Alarm && projected.Rows.Count(row=>row.Foreground=="#FFFFFF")>1 ? Visibility.Visible : Visibility.Collapsed;
-        Banner.Height = projected.Alarm ? 120 : double.NaN;
+        Banner.MinHeight = projected.Alarm ? 120 : 0;
         Summary.Text = projected.Summary; CoreState.Text = projected.Banner; BannerHint.Text = projected.Hint;
         Banner.Visibility = projected.ShowBanner && (!view.Live || projected.Alarm) ? Visibility.Visible : Visibility.Collapsed;
         Banner.Background = Brush(projected.Alarm ? "#B71C1C" : "#37474F");
@@ -119,22 +117,20 @@ public partial class MainWindow : Window
         ScrollHint.Foreground=Brush(hiddenAlarm ? "#B71C1C" : "#546E7A");
         var suffix=T(" · 請捲動查看其他異常", " · Scroll to see other alerts");
         BannerHint.Text=BannerHint.Text.Replace(suffix, "", StringComparison.Ordinal);
-        if(hiddenAlarm) BannerHint.Text += suffix;
+        if(hiddenAlarm) BannerHint.Text += BannerHint.Text.Length == 0 ? suffix.TrimStart(' ', '·') : suffix;
     }
     private void DisplayTick(object? sender, EventArgs e) => Render();
     private async void BeforeClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (cleaned) return;
+        if (closeCoordinator.AllowsClose) return;
         e.Cancel = true;
-        if (closing) return;
-        closing = true; IsEnabled = false;
-        displayTimer.Stop(); displayTimer.Tick -= DisplayTick;
-        try
+        await closeCoordinator.RequestAsync(async () =>
         {
+            closing = true; IsEnabled = false;
+            displayTimer.Stop(); displayTimer.Tick -= DisplayTick;
             if (statusClient is not null) { statusClient.Changed -= StatusChanged; await statusClient.DisposeAsync(); }
             Record(T("用戶端關閉。", "Client closed."));
-        }
-        finally { cleaned = true; Close(); }
+        }, callback => Dispatcher.BeginInvoke(callback), Close);
     }
 
     private void ShowSettings(CoreSettings settings)

@@ -40,12 +40,12 @@ Core 不可用時全列灰底「未連線」、KVM N/A，清除即時 tooltip、
 
 呼叫者於 2026-12-03（Asia/Taipei）在 sandbox 外實際執行；dotnet 命令在 `monitor-wpf/` 執行：
 
-- `dotnet test -p:EnableWindowsTargeting=true`：126 passed、0 failed、0 skipped，exit 0；包含 `PythonCoreSamplesRoundTripThroughLoopback`。
+- `dotnet test -p:EnableWindowsTargeting=true`：135 passed、0 failed、0 skipped，exit 0；包含 `PythonCoreSamplesRoundTripThroughLoopback`。
 - `dotnet build -p:EnableWindowsTargeting=true`：0 warning、0 error。
 - `PYTHONPATH=host-app python -m pytest tests/test_core_protocol.py tests/test_protocol_envelope.py tests/test_tcp_server.py -q`：122 passed。
 - `python monitor-wpf/capture_core_samples.py`：已重取 `python-core.json`，來源 commit `b04e33d`，8 台為 DFU-01～06、FCT-01、BT-01；由真實 Python handler 經 loopback、OfflinePool 產生，非實機資料。
 
-原 93 案例保留，新增 33 案例，共 126，正式 testhost 全數通過；包含 TCP、恢復、提示保留與樣本往返，無刪除或 Skip。時間測試使用單調 clock 並驗證牆上時間偏移；timer／關閉測試使用可控 clock 及同步訊號。新增非 null 統計與重試仍為明示合成案例。
+原 126 案例保留，新增 9 案例，共 135，正式 testhost 全數通過；包含 TCP、恢復、提示保留與樣本往返，無刪除或 Skip。時間測試使用單調 clock 並驗證牆上時間偏移；timer／關閉測試使用可控 clock 及同步訊號。新增非 null 統計與重試仍為明示合成案例。
 
 ## 未執行與不做
 
@@ -79,3 +79,13 @@ Tk／WPF 各自捷徑，一次只開一個；Core 單獨啟動。WPF 出問題�
 | xunit.abstractions | 2.0.3 | 僅有 licenseUrl（指向 xunit 專案 license.txt），無 SPDX 表達式；待人工確認 |
 
 xunit.abstractions 的授權為 nuspec 無法機器核對的唯一項目；它只在測試專案內，不影響正式 ZIP。
+
+### #226 第 1 輪修正（2026-12-03）
+
+關閉由 Common `CloseCoordinator` 協調，最終 Close 一律 Dispatcher 排程；設備列依 ID 原地更新，不以倒數替換容器。Core 離線摘要的即時數字顯示 `-`；KVM 文字雙語化、燈號依 nullable 語意，畫面不顯示 KVM IP。
+
+呼叫者於 2026-12-03（Asia/Taipei）在 sandbox 外實際執行：`dotnet test -p:EnableWindowsTargeting=true` 為 135 passed、0 failed、0 skipped（exit 0）；`dotnet build` 為 0 warning、0 error；Python 三檔回歸為 122 passed。原 126 案例保留，新增 9 案，正式總數 135。
+
+Windows Closing 三情境、tooltip、1Hz 閃爍、Expander、捲動、DPI 與實機仍 not verified；deferred to #227/#228。15 秒提示與未預期例外寫 log 後結束政策維持。
+
+- 文件結果更新：Codex gpt-6.1-sol workspace-write；測試由呼叫者在 sandbox 外執行
