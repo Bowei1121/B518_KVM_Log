@@ -1,0 +1,605 @@
+{
+  "source": "Python TcpJsonServer loopback",
+  "commit": "070bcc2a5e158417ce803f211110f122c65e0ddd",
+  "method": "capture_core_samples.py; OfflinePool; ephemeral port; default empty registry or validated synthetic registry; real Python replies",
+  "dynamic_fields": [
+    "req_id",
+    "uptime_seconds",
+    "active_connections",
+    "elapsed_sec"
+  ],
+  "records": [
+    {
+      "request": {
+        "protocol_version": "1.0",
+        "req_id": "capture-0-ping-1.0",
+        "device": "",
+        "cmd": "ping"
+      },
+      "response": {
+        "protocol_version": "1.0",
+        "req_id": "capture-0-ping-1.0",
+        "device": "",
+        "cmd": "ping",
+        "status": "ok",
+        "error": "",
+        "message": "",
+        "elapsed_sec": 0.0,
+        "data": {
+          "pong": true,
+          "core_version": "2.0.0",
+          "supported_commands": [
+            "check_finish",
+            "check_start",
+            "clear_fault",
+            "core_status",
+            "hid",
+            "input",
+            "inspect",
+            "monitor_start",
+            "ping",
+            "shutdown",
+            "snapshot",
+            "start_round",
+            "start_test",
+            "status"
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "protocol_version": "1.0",
+        "req_id": "capture-0-core_status-1.0",
+        "device": "",
+        "cmd": "core_status"
+      },
+      "response": {
+        "protocol_version": "1.0",
+        "req_id": "capture-0-core_status-1.0",
+        "device": "",
+        "cmd": "core_status",
+        "status": "ok",
+        "error": "",
+        "message": "",
+        "elapsed_sec": 0.0,
+        "data": {
+          "status": "running",
+          "uptime_seconds": 0.01,
+          "active_connections": 1,
+          "busy_devices": [],
+          "kvm_pool": {
+            "active_connections": 0,
+            "cached_ips": []
+          },
+          "freeze_guard": {
+            "freeze_threshold": 1.0,
+            "require_pts": true,
+            "tracked_devices_count": 0,
+            "frozen_devices_count": 0,
+            "frozen_devices": []
+          },
+          "stations": [],
+          "core_version": "2.0.0"
+        }
+      }
+    },
+    {
+      "request": {
+        "protocol_version": "invalid",
+        "req_id": "capture-0-core_status-invalid",
+        "device": "",
+        "cmd": "core_status"
+      },
+      "response": {
+        "protocol_version": "1.0",
+        "req_id": "capture-0-core_status-invalid",
+        "device": "",
+        "cmd": "core_status",
+        "status": "error",
+        "error": "unsupported_protocol_version",
+        "message": "protocol_version must be '1.0'",
+        "elapsed_sec": 0.0,
+        "data": {}
+      }
+    },
+    {
+      "request": {
+        "protocol_version": "1.0",
+        "req_id": "capture-8-ping-1.0",
+        "device": "",
+        "cmd": "ping"
+      },
+      "response": {
+        "protocol_version": "1.0",
+        "req_id": "capture-8-ping-1.0",
+        "device": "",
+        "cmd": "ping",
+        "status": "ok",
+        "error": "",
+        "message": "",
+        "elapsed_sec": 0.0,
+        "data": {
+          "pong": true,
+          "core_version": "2.0.0",
+          "supported_commands": [
+            "check_finish",
+            "check_start",
+            "clear_fault",
+            "core_status",
+            "hid",
+            "input",
+            "inspect",
+            "monitor_start",
+            "ping",
+            "shutdown",
+            "snapshot",
+            "start_round",
+            "start_test",
+            "status"
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "protocol_version": "1.0",
+        "req_id": "capture-8-core_status-1.0",
+        "device": "",
+        "cmd": "core_status"
+      },
+      "response": {
+        "protocol_version": "1.0",
+        "req_id": "capture-8-core_status-1.0",
+        "device": "",
+        "cmd": "core_status",
+        "status": "ok",
+        "error": "",
+        "message": "",
+        "elapsed_sec": 0.0,
+        "data": {
+          "status": "running",
+          "uptime_seconds": 0.0,
+          "active_connections": 1,
+          "busy_devices": [],
+          "kvm_pool": {
+            "active_connections": 0,
+            "cached_ips": []
+          },
+          "freeze_guard": {
+            "freeze_threshold": 1.0,
+            "require_pts": true,
+            "tracked_devices_count": 0,
+            "frozen_devices_count": 0,
+            "frozen_devices": []
+          },
+          "stations": [
+            {
+              "station": "DFU",
+              "device": "DFU-01",
+              "kvm_ip": "192.0.2.1",
+              "status": "DISCONNECTED",
+              "is_busy": false,
+              "is_frozen": false,
+              "is_connected": false,
+              "is_heartbeat_stopped": false,
+              "is_heartbeat_not_found": false,
+              "frame_size": null,
+              "picture_scale": null,
+              "cell_px": null,
+              "last_reading": null,
+              "readable_ratio": {
+                "ratio": null,
+                "samples": 0
+              },
+              "frame_colorspace": null,
+              "decode_colorspace": null,
+              "connect_fail_count": 0,
+              "connect_failed": false,
+              "retrying": false,
+              "retry_in_sec": null,
+              "retry_threshold": 3,
+              "first_fail_at": null,
+              "last_connect_error": null
+            },
+            {
+              "station": "DFU",
+              "device": "DFU-02",
+              "kvm_ip": "192.0.2.2",
+              "status": "DISCONNECTED",
+              "is_busy": false,
+              "is_frozen": false,
+              "is_connected": false,
+              "is_heartbeat_stopped": false,
+              "is_heartbeat_not_found": false,
+              "frame_size": null,
+              "picture_scale": null,
+              "cell_px": null,
+              "last_reading": null,
+              "readable_ratio": {
+                "ratio": null,
+                "samples": 0
+              },
+              "frame_colorspace": null,
+              "decode_colorspace": null,
+              "connect_fail_count": 0,
+              "connect_failed": false,
+              "retrying": false,
+              "retry_in_sec": null,
+              "retry_threshold": 3,
+              "first_fail_at": null,
+              "last_connect_error": null
+            },
+            {
+              "station": "DFU",
+              "device": "DFU-03",
+              "kvm_ip": "192.0.2.3",
+              "status": "DISCONNECTED",
+              "is_busy": false,
+              "is_frozen": false,
+              "is_connected": false,
+              "is_heartbeat_stopped": false,
+              "is_heartbeat_not_found": false,
+              "frame_size": null,
+              "picture_scale": null,
+              "cell_px": null,
+              "last_reading": null,
+              "readable_ratio": {
+                "ratio": null,
+                "samples": 0
+              },
+              "frame_colorspace": null,
+              "decode_colorspace": null,
+              "connect_fail_count": 0,
+              "connect_failed": false,
+              "retrying": false,
+              "retry_in_sec": null,
+              "retry_threshold": 3,
+              "first_fail_at": null,
+              "last_connect_error": null
+            },
+            {
+              "station": "DFU",
+              "device": "DFU-04",
+              "kvm_ip": "192.0.2.4",
+              "status": "DISCONNECTED",
+              "is_busy": false,
+              "is_frozen": false,
+              "is_connected": false,
+              "is_heartbeat_stopped": false,
+              "is_heartbeat_not_found": false,
+              "frame_size": null,
+              "picture_scale": null,
+              "cell_px": null,
+              "last_reading": null,
+              "readable_ratio": {
+                "ratio": null,
+                "samples": 0
+              },
+              "frame_colorspace": null,
+              "decode_colorspace": null,
+              "connect_fail_count": 0,
+              "connect_failed": false,
+              "retrying": false,
+              "retry_in_sec": null,
+              "retry_threshold": 3,
+              "first_fail_at": null,
+              "last_connect_error": null
+            },
+            {
+              "station": "DFU",
+              "device": "DFU-05",
+              "kvm_ip": "192.0.2.5",
+              "status": "DISCONNECTED",
+              "is_busy": false,
+              "is_frozen": false,
+              "is_connected": false,
+              "is_heartbeat_stopped": false,
+              "is_heartbeat_not_found": false,
+              "frame_size": null,
+              "picture_scale": null,
+              "cell_px": null,
+              "last_reading": null,
+              "readable_ratio": {
+                "ratio": null,
+                "samples": 0
+              },
+              "frame_colorspace": null,
+              "decode_colorspace": null,
+              "connect_fail_count": 0,
+              "connect_failed": false,
+              "retrying": false,
+              "retry_in_sec": null,
+              "retry_threshold": 3,
+              "first_fail_at": null,
+              "last_connect_error": null
+            },
+            {
+              "station": "DFU",
+              "device": "DFU-06",
+              "kvm_ip": "192.0.2.6",
+              "status": "DISCONNECTED",
+              "is_busy": false,
+              "is_frozen": false,
+              "is_connected": false,
+              "is_heartbeat_stopped": false,
+              "is_heartbeat_not_found": false,
+              "frame_size": null,
+              "picture_scale": null,
+              "cell_px": null,
+              "last_reading": null,
+              "readable_ratio": {
+                "ratio": null,
+                "samples": 0
+              },
+              "frame_colorspace": null,
+              "decode_colorspace": null,
+              "connect_fail_count": 0,
+              "connect_failed": false,
+              "retrying": false,
+              "retry_in_sec": null,
+              "retry_threshold": 3,
+              "first_fail_at": null,
+              "last_connect_error": null
+            },
+            {
+              "station": "DFU",
+              "device": "DFU-07",
+              "kvm_ip": "192.0.2.7",
+              "status": "DISCONNECTED",
+              "is_busy": false,
+              "is_frozen": false,
+              "is_connected": false,
+              "is_heartbeat_stopped": false,
+              "is_heartbeat_not_found": false,
+              "frame_size": null,
+              "picture_scale": null,
+              "cell_px": null,
+              "last_reading": null,
+              "readable_ratio": {
+                "ratio": null,
+                "samples": 0
+              },
+              "frame_colorspace": null,
+              "decode_colorspace": null,
+              "connect_fail_count": 0,
+              "connect_failed": false,
+              "retrying": false,
+              "retry_in_sec": null,
+              "retry_threshold": 3,
+              "first_fail_at": null,
+              "last_connect_error": null
+            },
+            {
+              "station": "DFU",
+              "device": "DFU-08",
+              "kvm_ip": "192.0.2.8",
+              "status": "DISCONNECTED",
+              "is_busy": false,
+              "is_frozen": false,
+              "is_connected": false,
+              "is_heartbeat_stopped": false,
+              "is_heartbeat_not_found": false,
+              "frame_size": null,
+              "picture_scale": null,
+              "cell_px": null,
+              "last_reading": null,
+              "readable_ratio": {
+                "ratio": null,
+                "samples": 0
+              },
+              "frame_colorspace": null,
+              "decode_colorspace": null,
+              "connect_fail_count": 0,
+              "connect_failed": false,
+              "retrying": false,
+              "retry_in_sec": null,
+              "retry_threshold": 3,
+              "first_fail_at": null,
+              "last_connect_error": null
+            }
+          ],
+          "core_version": "2.0.0"
+        }
+      }
+    },
+    {
+      "request": {
+        "protocol_version": "invalid",
+        "req_id": "capture-8-core_status-invalid",
+        "device": "",
+        "cmd": "core_status"
+      },
+      "response": {
+        "protocol_version": "1.0",
+        "req_id": "capture-8-core_status-invalid",
+        "device": "",
+        "cmd": "core_status",
+        "status": "error",
+        "error": "unsupported_protocol_version",
+        "message": "protocol_version must be '1.0'",
+        "elapsed_sec": 0.0,
+        "data": {}
+      }
+    },
+    {
+      "request": {
+        "protocol_version": "1.0",
+        "req_id": "capture-3-ping-1.0",
+        "device": "",
+        "cmd": "ping"
+      },
+      "response": {
+        "protocol_version": "1.0",
+        "req_id": "capture-3-ping-1.0",
+        "device": "",
+        "cmd": "ping",
+        "status": "ok",
+        "error": "",
+        "message": "",
+        "elapsed_sec": 0.0,
+        "data": {
+          "pong": true,
+          "core_version": "2.0.0",
+          "supported_commands": [
+            "check_finish",
+            "check_start",
+            "clear_fault",
+            "core_status",
+            "hid",
+            "input",
+            "inspect",
+            "monitor_start",
+            "ping",
+            "shutdown",
+            "snapshot",
+            "start_round",
+            "start_test",
+            "status"
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "protocol_version": "1.0",
+        "req_id": "capture-3-core_status-1.0",
+        "device": "",
+        "cmd": "core_status"
+      },
+      "response": {
+        "protocol_version": "1.0",
+        "req_id": "capture-3-core_status-1.0",
+        "device": "",
+        "cmd": "core_status",
+        "status": "ok",
+        "error": "",
+        "message": "",
+        "elapsed_sec": 0.0,
+        "data": {
+          "status": "running",
+          "uptime_seconds": 0.0,
+          "active_connections": 1,
+          "busy_devices": [],
+          "kvm_pool": {
+            "active_connections": 0,
+            "cached_ips": []
+          },
+          "freeze_guard": {
+            "freeze_threshold": 1.0,
+            "require_pts": true,
+            "tracked_devices_count": 0,
+            "frozen_devices_count": 0,
+            "frozen_devices": []
+          },
+          "stations": [
+            {
+              "station": "DFU",
+              "device": "DFU-01",
+              "kvm_ip": "192.0.2.1",
+              "status": "DISCONNECTED",
+              "is_busy": false,
+              "is_frozen": false,
+              "is_connected": false,
+              "is_heartbeat_stopped": false,
+              "is_heartbeat_not_found": false,
+              "frame_size": null,
+              "picture_scale": null,
+              "cell_px": null,
+              "last_reading": null,
+              "readable_ratio": {
+                "ratio": null,
+                "samples": 0
+              },
+              "frame_colorspace": null,
+              "decode_colorspace": null,
+              "connect_fail_count": 0,
+              "connect_failed": false,
+              "retrying": false,
+              "retry_in_sec": null,
+              "retry_threshold": 3,
+              "first_fail_at": null,
+              "last_connect_error": null
+            },
+            {
+              "station": "DFU",
+              "device": "DFU-02",
+              "kvm_ip": "192.0.2.2",
+              "status": "DISCONNECTED",
+              "is_busy": false,
+              "is_frozen": false,
+              "is_connected": false,
+              "is_heartbeat_stopped": false,
+              "is_heartbeat_not_found": false,
+              "frame_size": null,
+              "picture_scale": null,
+              "cell_px": null,
+              "last_reading": null,
+              "readable_ratio": {
+                "ratio": null,
+                "samples": 0
+              },
+              "frame_colorspace": null,
+              "decode_colorspace": null,
+              "connect_fail_count": 0,
+              "connect_failed": false,
+              "retrying": false,
+              "retry_in_sec": null,
+              "retry_threshold": 3,
+              "first_fail_at": null,
+              "last_connect_error": null
+            },
+            {
+              "station": "DFU",
+              "device": "DFU-03",
+              "kvm_ip": "192.0.2.3",
+              "status": "DISCONNECTED",
+              "is_busy": false,
+              "is_frozen": false,
+              "is_connected": false,
+              "is_heartbeat_stopped": false,
+              "is_heartbeat_not_found": false,
+              "frame_size": null,
+              "picture_scale": null,
+              "cell_px": null,
+              "last_reading": null,
+              "readable_ratio": {
+                "ratio": null,
+                "samples": 0
+              },
+              "frame_colorspace": null,
+              "decode_colorspace": null,
+              "connect_fail_count": 0,
+              "connect_failed": false,
+              "retrying": false,
+              "retry_in_sec": null,
+              "retry_threshold": 3,
+              "first_fail_at": null,
+              "last_connect_error": null
+            }
+          ],
+          "core_version": "2.0.0"
+        }
+      }
+    },
+    {
+      "request": {
+        "protocol_version": "invalid",
+        "req_id": "capture-3-core_status-invalid",
+        "device": "",
+        "cmd": "core_status"
+      },
+      "response": {
+        "protocol_version": "1.0",
+        "req_id": "capture-3-core_status-invalid",
+        "device": "",
+        "cmd": "core_status",
+        "status": "error",
+        "error": "unsupported_protocol_version",
+        "message": "protocol_version must be '1.0'",
+        "elapsed_sec": 0.0,
+        "data": {}
+      }
+    }
+  ]
+}

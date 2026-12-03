@@ -1,7 +1,18 @@
 <Window x:Class="Monitor.Wpf.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="B518 Monitor" Width="760" Height="620" MinWidth="520" MinHeight="440">
 <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="24">
-<TextBlock Text="尚未連線／無可用狀態" FontSize="24" Margin="0,0,0,12" />
-<TextBlock Text="本版僅提供設定與用戶端記錄，尚無連線功能。" TextWrapping="Wrap" />
+<TextBlock x:Name="CoreState" Text="尚未連線／無可用狀態" FontSize="24" Margin="0,0,0,12" />
+<TextBlock x:Name="CoreIndicator" Margin="0,4" />
+<TextBlock x:Name="CoreDetail" Text="請按 🔄 重試" TextWrapping="Wrap" />
+<StackPanel Orientation="Horizontal" Margin="0,8">
+<Button Content="測試連線" Click="TestConnection" Padding="12,6" />
+<Button Content="🔄 重連" Click="Reconnect" Padding="12,6" Margin="8,0" />
+</StackPanel>
+<ItemsControl x:Name="StationRows"><ItemsControl.ItemTemplate><DataTemplate>
+<Border Background="{Binding Background}" Padding="8" Margin="0,2"><StackPanel Orientation="Horizontal">
+<TextBlock Text="{Binding Device}" Width="100"/><TextBlock Text="{Binding Station}" Width="70"/>
+<TextBlock Text="{Binding State}" Width="190"/><TextBlock Text="{Binding KvmLight}"/>
+</StackPanel></Border>
+</DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
 <TextBlock x:Name="CurrentAddress" Margin="0,12" TextWrapping="Wrap" />
 <TextBlock Text="Core 位址" /><TextBox x:Name="HostInput" Margin="0,4,0,12" />
 <TextBlock Text="Core 埠" /><TextBox x:Name="PortInput" Margin="0,4,0,12" />
