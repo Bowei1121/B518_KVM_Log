@@ -89,3 +89,59 @@ xunit.abstractions 的授權為 nuspec 無法機器核對的唯一項目；它�
 Windows Closing 三情境、tooltip、1Hz 閃爍、Expander、捲動、DPI 與實機仍 not verified；deferred to #227/#228。15 秒提示與未預期例外寫 log 後結束政策維持。
 
 - 文件結果更新：Codex gpt-6.1-sol workspace-write；測試由呼叫者在 sandbox 外執行
+
+## Windows CI 與打包（#227）
+
+新增 `.github/workflows/monitor-wpf-windows.yml`，單一 `windows-latest` job，
+只對 `monitor-wpf/**` 與 workflow 自身的 push／pull_request 觸發，另提供手動觸發。
+權限僅 `contents: read`；checkout 不保存 credentials。所有 CLI 在本目錄使用 `global.json`
+（SDK `10.0.404`、`latestPatch`），實際 SDK 寫入診斷及套件。
+
+`package-windows.ps1` 依序對 solution restore／Release build／完整 test，
+最後只 publish `Monitor.Wpf/Monitor.Wpf.csproj`：`-c Release -r win-x64 --self-contained true`。
+publish 自行 restore RID assets；不簽章，不使用 single-file、trimming 或 Native AOT。
+每次 dotnet 呼叫檢查 `$LASTEXITCODE`，失敗立即 throw；不使用 continue-on-error。
+`artifacts/diagnostics` 的 transcript、SDK、binlog、TRX（可取得者）由 always 步驟保存，
+正式 ZIP 僅在 publish 與內容檢查成功後上傳，缺檔使工作失敗。
+
+打包完整 publish 目錄，檢查 exe、Common、相依清單、WindowsDesktop／.NET Runtime、
+LICENSE.txt／THIRD-PARTY-NOTICES.TXT、內嵌 `assets/foxlink_logo.png` 及 ZIP 每個檔案；
+測試輸出、個人設定與 Python Core 不進交付物。
+名稱含完整建置 SHA、SDK、win-x64、CI run ID／attempt；內附 `build-info.json`
+區分實際 checkout SHA（PR 通常為 merge commit）與 PR head SHA，並記錄 CI run URL。
+Runtime 隨 publish 帶入的授權通知原樣保留，另從實際 ResolvedRuntimePack 複製各自 LICENSE／THIRD-PARTY-NOTICES 至 licenses/（.NET Runtime 包有 THIRD-PARTY-NOTICES，WindowsDesktop 包僅 LICENSE；缺 LICENSE 或全無通知即失敗），Actions 僅為 CI 工具、不進 ZIP。
+
+完整部署、建立兩個捷徑、工作目錄、連線／記錄及切換退回步驟見 [DEPLOYMENT.md](DEPLOYMENT.md)，
+該文件亦放入 ZIP。目標 Windows 11 x64，已含 .NET，不要求預裝 Runtime，無安裝精靈。
+取得 artifact 後須解外層 artifact，再完整解壓內層交付 ZIP。
+
+### Actions 來源與授權（2026-12-03 核對）
+
+採官方 actions 組織，固定主版本；本輪讀取以下 v4 原始 LICENSE 確認均為 MIT：
+
+| Action／來源 | 採用版本 | 授權證據 |
+| --- | --- | --- |
+| [actions/checkout](https://github.com/actions/checkout/tree/v4) | v4 | [LICENSE](https://raw.githubusercontent.com/actions/checkout/v4/LICENSE) |
+| [actions/setup-dotnet](https://github.com/actions/setup-dotnet/tree/v4) | v4 | [LICENSE](https://raw.githubusercontent.com/actions/setup-dotnet/v4/LICENSE) |
+| [actions/upload-artifact](https://github.com/actions/upload-artifact/tree/v4) | v4 | [LICENSE](https://raw.githubusercontent.com/actions/upload-artifact/v4/LICENSE) |
+
+### 交付證據邊界
+
+本輪本機實際結果如下；Windows CI／TRX／正式 ZIP 已驗證成功。
+首次 run 47125835877 失敗：Windows build 0 warning、test 135 passed，但 package-windows.ps1 找不到 `ThirdPartyNotices*`；實際檔名為 `THIRD-PARTY-NOTICES.TXT`，WindowsDesktop runtime pack 只有 LICENSE。已於 commit `8196b9c` 修正。
+修正後 [PR run 47126355040](https://github.com/Bowei1121/B518_KVM_Log/actions/runs/47126355040) 成功（push run 47126343373 也成功），Windows 上 135 passed，已上傳 ZIP artifact `monitor-wpf-win-x64-95d8d4d9152af57c3a4a11d0039751b74c9b6ed8-47126355040-1`（65083354 bytes）與 diagnostics artifact。
+Windows 11 部署及無預裝 Runtime 啟動證據：deferred to #228。
+#228 的真實設備、恢復、DPI、LabVIEW 並用與兩小時長跑另行驗證，CI 不代表現場驗收通過。
+
+
+### #227 本輪本機結果（2026-12-03）
+
+呼叫者於 2026-12-03（Asia/Taipei）在 sandbox 外取得實際結果：
+
+- `cd monitor-wpf && dotnet test -p:EnableWindowsTargeting=true`：135 passed、0 failed、0 skipped、exit 0。
+- 在 `monitor-wpf/` 執行 Linux `dotnet publish Monitor.Wpf -c Release -r win-x64 --self-contained true -p:EnableWindowsTargeting=true`：成功，259 個檔案。
+- `PYTHONPATH=host-app python -m pytest tests/test_core_protocol.py tests/test_protocol_envelope.py tests/test_tcp_server.py -q`：122 passed。
+- YAML `safe_load` 通過；觸發 push／pull_request（paths：`monitor-wpf/**` 與 `.github/workflows/monitor-wpf-windows.yml`）及 workflow_dispatch。
+- 本機沒有 pwsh／actionlint，未執行本機 PowerShell 腳本與 actionlint。
+
+CI 失敗修正與文件結果更新：Codex gpt-6.1-sol workspace-write（修正 commit 由 bot 手動套用 notice 檔名修正）
