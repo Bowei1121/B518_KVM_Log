@@ -77,9 +77,9 @@ public sealed class StatusClient : IAsyncDisposable
             if (target is not null) settings = target;
             Publish();
         }
-        return PollOnceAsync();
+        return RequestAsync("core_status", default, waitForChannel: true);
     }
-    private async Task<bool> RequestAsync(string command, CancellationToken token)
+    private async Task<bool> RequestAsync(string command, CancellationToken token, bool waitForChannel = false)
     {
         long mine; CoreSettings target; CancellationTokenSource cancellation;
         lock (sync)
@@ -93,8 +93,15 @@ public sealed class StatusClient : IAsyncDisposable
         try
         {
             // Poll ticks and manual test clicks never build a queue behind a slow request.
-            acquired = await channel.WaitAsync(0, linked.Token).ConfigureAwait(false);
+            if (waitForChannel)
+            {
+                await channel.WaitAsync(linked.Token).ConfigureAwait(false);
+                acquired = true;
+            }
+            else acquired = await channel.WaitAsync(0).ConfigureAwait(false);
             if (!acquired) return false;
+            // Only the channel holder may treat cancellation as a Core interruption.
+            linked.Token.ThrowIfCancellationRequested();
             TcpClient connection;
             lock (sync)
             {
@@ -152,7 +159,7 @@ public sealed class StatusClient : IAsyncDisposable
         {
             lock (sync)
             {
-                if (!closed && mine == generation)
+                if (acquired && !closed && mine == generation)
                 {
                     socket?.Dispose(); socket = null; live = false; error = e.Message;
                     if (e is not OperationCanceledException || !linked.IsCancellationRequested) SafeLog(e.ToString());

@@ -228,8 +228,8 @@ public class StatusClientTests(Xunit.Abstractions.ITestOutputHelper output)
         await using var client = new StatusClient(core.Settings); var pending = client.PollOnceAsync(); await Wait(entered.Task);
         Assert.False(await client.PollOnceAsync()); Assert.False(await client.TestConnectionAsync());
         Assert.Single(core.Transcript); Assert.Equal(1, core.Connections);
-        var reconnect = client.ReconnectAsync(); release.TrySetResult(); await pending; await reconnect;
-        Assert.True(await client.PollOnceAsync()); Assert.Equal(2, core.Connections);
+        var reconnect = client.ReconnectAsync(); release.TrySetResult(); await pending; Assert.True(await reconnect);
+        Assert.Equal(2, core.Connections);
         Assert.All(core.Transcript, item => Assert.Equal("core_status", JsonNode.Parse(item.Bytes)!["cmd"]!.GetValue<string>()));
     }
     [Fact]
@@ -271,10 +271,68 @@ public class StatusClientTests(Xunit.Abstractions.ITestOutputHelper output)
             else await FakeCore.Send(stream, FakeCore.Envelope(req, FakeCore.Data(3, 1)), token);
         };
         await using var client = new StatusClient(core.Settings); var old = client.PollOnceAsync(); await Wait(entered.Task);
-        await client.ReconnectAsync(); Assert.False(await old);
-        Assert.True(await client.PollOnceAsync()); var fresh = client.View.SuccessfulSnapshot;
+        Assert.True(await client.ReconnectAsync()); Assert.False(await old);
+        var fresh = client.View.SuccessfulSnapshot;
         release.SetResult(); await Wait(lateAttempted.Task);
         Assert.Same(fresh, client.View.SuccessfulSnapshot); Assert.Equal(3, client.View.Rows.Count); Assert.Equal(1, fresh!.Uptime);
+    }
+    [Fact]
+    public async Task ReconnectWhileOldPollIsBlockedSendsFreshStatusForTwentyRounds()
+    {
+        for (var round = 0; round < 20; round++)
+        {
+            await using var core = new FakeCore(); var entered = Signal(); var release = Signal(); var freshReceived = Signal();
+            var requests = 0;
+            core.Reply = async (req, stream, token) =>
+            {
+                if (Interlocked.Increment(ref requests) == 1)
+                {
+                    entered.TrySetResult(); await release.Task.WaitAsync(token);
+                }
+                else freshReceived.TrySetResult();
+                await FakeCore.Send(stream, FakeCore.Envelope(req), token);
+            };
+            await using var client = new StatusClient(core.Settings);
+            var old = client.PollOnceAsync(); await Wait(entered.Task);
+            try
+            {
+                var reconnect = client.ReconnectAsync();
+                await Wait(reconnect); Assert.True(await reconnect);
+                await Wait(old); Assert.False(await old); await Wait(freshReceived.Task);
+                var transcript = core.Transcript.ToArray(); Assert.Equal(2, transcript.Length);
+                Assert.NotEqual(transcript[0].Socket, transcript[1].Socket);
+                Assert.All(transcript, item => Assert.Equal("core_status", JsonNode.Parse(item.Bytes)!["cmd"]!.GetValue<string>()));
+                Assert.True(client.View.Live);
+            }
+            finally { release.TrySetResult(); }
+        }
+    }
+    [Fact]
+    public async Task CancelledPollWithoutChannelDoesNotInterruptLiveRequest()
+    {
+        await using var core = new FakeCore(); var entered = Signal(); var release = Signal(); var requests = 0;
+        core.Reply = async (req, stream, token) =>
+        {
+            if (Interlocked.Increment(ref requests) == 2)
+            {
+                entered.TrySetResult(); await release.Task.WaitAsync(token);
+            }
+            await FakeCore.Send(stream, FakeCore.Envelope(req), token);
+        };
+        await using var client = new StatusClient(core.Settings);
+        Assert.True(await client.PollOnceAsync()); var snapshot = client.View.SuccessfulSnapshot;
+        var pending = client.PollOnceAsync(); await Wait(entered.Task);
+        using var cancelled = new CancellationTokenSource(); cancelled.Cancel();
+        try
+        {
+            Assert.False(await client.PollOnceAsync(cancelled.Token));
+            Assert.True(client.View.Live); Assert.Same(snapshot, client.View.SuccessfulSnapshot);
+        }
+        finally { release.TrySetResult(); }
+        await Wait(pending); Assert.True(await pending); Assert.True(client.View.Live);
+        Assert.True(await client.PollOnceAsync()); Assert.True(client.View.Live);
+        Assert.Equal(1, core.Connections); Assert.Equal(3, core.Transcript.Count);
+        Assert.Single(core.Transcript.Select(item => item.Socket).Distinct());
     }
     [Fact]
     public async Task ReconnectUsesFreshSocketAndFreshCoreStatus()
