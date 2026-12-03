@@ -1,0 +1,47 @@
+name: Monitor WPF Windows
+
+'on':
+  push:
+    paths:
+      - 'monitor-wpf/**'
+      - '.github/workflows/monitor-wpf-windows.yml'
+  pull_request:
+    paths:
+      - 'monitor-wpf/**'
+      - '.github/workflows/monitor-wpf-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: monitor-wpf
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: monitor-wpf/global.json
+      - name: Restore, build, test, publish and package
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: ./package-windows.ps1
+      - name: Upload delivery ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: monitor-wpf-win-x64-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: monitor-wpf/artifacts/delivery/*.zip
+          if-no-files-found: error
+      - name: Preserve diagnostics even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: monitor-wpf-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: monitor-wpf/artifacts/diagnostics/
+          if-no-files-found: error
