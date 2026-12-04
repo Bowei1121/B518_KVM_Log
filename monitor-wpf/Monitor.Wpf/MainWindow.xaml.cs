@@ -72,7 +72,7 @@ public partial class MainWindow : Window
             clientPaths = paths;
             Locations.Text = $"設定：{paths.SettingsFile}\n用戶端記錄：{paths.LogFile}";
             storage = new ClientStorage(paths);
-            Record("用戶端啟動。");
+            Record(MonitorStartupLog.Format(typeof(App).Assembly));
             var loaded = storage.Load();
             if (loaded.Success)
             {

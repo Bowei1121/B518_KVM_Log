@@ -10,6 +10,37 @@ public sealed class StorageTests : IDisposable
     private ClientStorage Store => new(Paths);
     public void Dispose() { if (Directory.Exists(root)) Directory.Delete(root, true); else if (File.Exists(root)) File.Delete(root); }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("2.3.4+abc123")]
+    [InlineData("組建\r\n beta")]
+    public void MonitorStartupAppendsOneAsciiLineWithExistingUtcPrefix(string? build)
+    {
+        var assembly = System.Reflection.Emit.AssemblyBuilder.DefineDynamicAssembly(
+            new System.Reflection.AssemblyName("SyntheticMonitor") { Version = new Version(2, 3, 4, 5) },
+            System.Reflection.Emit.AssemblyBuilderAccess.Run);
+        if (build is not null)
+            assembly.SetCustomAttribute(new System.Reflection.Emit.CustomAttributeBuilder(
+                typeof(System.Reflection.AssemblyInformationalVersionAttribute).GetConstructor([typeof(string)])!, [build]));
+        var message = MonitorStartupLog.Format(assembly);
+        var expectedBuild = build is null ? "2.3.4.5" : build == "2.3.4+abc123" ? build : @"\u7D44\u5EFA\u000D\u000A\u0020beta";
+        Assert.Equal($"Monitor started version=2.3.4.5 build={expectedBuild}", message);
+        var before = DateTimeOffset.UtcNow;
+        Assert.Null(Store.Log(message));
+        Assert.Null(new ClientStorage(Paths).Log(message));
+        var after = DateTimeOffset.UtcNow;
+        var lines = File.ReadAllLines(Paths.LogFile);
+        Assert.Equal(2, lines.Length);
+        foreach (var line in lines)
+        {
+            var split = line.IndexOf(' ');
+            var at = DateTimeOffset.ParseExact(line[..split], "O", System.Globalization.CultureInfo.InvariantCulture);
+            Assert.Equal(TimeSpan.Zero, at.Offset);
+            Assert.InRange(at, before, after);
+            Assert.Equal(message, line[(split + 1)..]);
+            Assert.All(message, c => Assert.InRange((int)c, 32, 126));
+        }
+    }
     [Fact]
     public void MissingSettingsUsesDefaultsWithoutCreatingFiles()
     {

@@ -530,6 +530,85 @@ public class StatusClientTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.Equal("recovery", client.RecentEvent);
         Assert.Single(logs);
     }
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SecondRestartLogsAfterNoticeExpiresOrDisconnect(bool disconnect)
+    {
+        await using var core = new FakeCore();
+        var clock = new Clock();
+        double uptime = 100;
+        bool drop = false;
+        core.Reply = async (req, stream, token) =>
+        {
+            if (drop) { stream.Close(); return; }
+            await FakeCore.Send(stream, FakeCore.Envelope(req, FakeCore.Data(1, uptime)), token);
+        };
+        var logs = new List<string>();
+        await using var client = new StatusClient(core.Settings, clock, logs.Add);
+        Assert.True(await client.PollOnceAsync());
+        uptime = 10;
+        Assert.True(await client.PollOnceAsync());
+        var first = $"Core restart detected at {clock.Now:O}";
+        Assert.Equal(first, Assert.Single(logs));
+        clock.Now = clock.Now.AddSeconds(disconnect ? 1 : 15);
+        if (disconnect)
+        {
+            drop = true;
+            Assert.False(await client.PollOnceAsync());
+            Assert.False(client.View.Live);
+            drop = false;
+        }
+        else Assert.Null(client.RecentEvent);
+        uptime = 1;
+        Assert.True(await client.PollOnceAsync());
+        Assert.Equal("restart", client.RecentEvent);
+        Assert.Equal(new[] { first, $"Core restart detected at {clock.Now:O}" },
+            logs.Where(line => line.StartsWith("Core restart detected at")));
+        uptime = 2;
+        Assert.True(await client.PollOnceAsync());
+        uptime = 3;
+        Assert.True(await client.ReconnectAsync());
+        Assert.Equal("recovery", client.RecentEvent);
+        Assert.Equal(2, logs.Count(line => line.StartsWith("Core restart detected at")));
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("null")]
+    [InlineData("\"invalid\"")]
+    [InlineData("true")]
+    [InlineData("{}")]
+    [InlineData("1e999")]
+    public async Task InvalidUptimePreservesSuccessfulSnapshotAndNeverLogsRestart(string value)
+    {
+        await using var core = new FakeCore();
+        var logs = new List<string>();
+        var clock = new Clock();
+        await using var client = new StatusClient(core.Settings, clock, logs.Add);
+        Assert.True(await client.PollOnceAsync());
+        var original = client.View.SuccessfulSnapshot;
+        var at = client.View.SuccessfulAt;
+        core.Reply = async (req, stream, token) =>
+        {
+            var data = FakeCore.Data();
+            if (value == "missing") data.Remove("uptime_seconds");
+            else data["uptime_seconds"] = JsonNode.Parse(value);
+            await FakeCore.Send(stream, FakeCore.Envelope(req, data), token);
+        };
+        clock.Now = clock.Now.AddSeconds(1);
+        Assert.False(await client.PollOnceAsync());
+        AssertOffline(client, original);
+        Assert.Equal(at, client.View.SuccessfulAt);
+        Assert.DoesNotContain(logs, line => line.StartsWith("Core restart detected at"));
+        core.Reply = async (req, stream, token) =>
+            await FakeCore.Send(stream, FakeCore.Envelope(req, FakeCore.Data(1, 101)), token);
+        Assert.True(await client.PollOnceAsync());
+        Assert.Equal("recovery", client.RecentEvent);
+        Assert.Equal(101, client.View.SuccessfulSnapshot!.Uptime);
+        Assert.DoesNotContain(logs, line => line.StartsWith("Core restart detected at"));
+    }
+
     [Fact]
     public async Task SimulatedWatchdogBackoffDoesNotImposeTenSecondRecoveryDeadline()
     {
